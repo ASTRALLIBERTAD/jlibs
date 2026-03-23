@@ -1,0 +1,30 @@
+[package]
+name    = "jlibs"
+version = "0.1.0"
+edition = "2021"
+
+[features]
+# Enabling a platform feature pulls in that platform's dependencies.
+windows = []
+# linux  = []   
+# android = []  (future)
+
+[target.'cfg(target_os = "windows")'.dependencies]
+winit        = "0.30.13"
+rusty-xinput = "1.3.0"
+
+[target.'cfg(target_os = "windows")'.dependencies.windows]
+version = "0.62.2"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+]
+#[target.'cfg(target_os = "linux")'.dependencies]
+# Winit is cross-platform, so it stays!
+#winit = "0.30.13"
+
+# The Linux-native way to handle controllers (Xbox, DualShock, etc.)
+#gilrs = "0.11.1"
