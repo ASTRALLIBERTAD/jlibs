@@ -1,17 +1,12 @@
 // crates/jlibs/src/platform.rs
-//
 // The Platform trait — the single object the game logic talks to.
 // Each target (Windows, Linux, Android) provides exactly one impl.
 //
-// This mirrors the collection of globals in the C++ source:
+// Mirrors the collection of globals in the C++ source:
 //   RenderManager  (C4JRender)
 //   InputManager   (4JLibs input)
 //   g_KBMInput     (KeyboardMouseInput)
 //   app            (CConsoleMinecraftApp)
-//
-// The game loop in Minecraft.cpp calls into these via globals.
-// In Rust we pass a &mut dyn Platform instead, which is cleaner
-// and makes the Windows → Linux → Android progression straightforward.
 
 use crate::{
     app::App,
@@ -19,56 +14,51 @@ use crate::{
     render::RenderManager,
 };
 
-/// Screen dimension pair — used for both logical and real resolution.
 #[derive(Debug, Clone, Copy)]
 pub struct ScreenSize {
     pub width: u32,
     pub height: u32,
 }
 
-/// Combines all 4JLibs subsystems into a single platform handle.
-///
-/// The game loop calls:
-///   platform.render_manager()  → &mut dyn RenderManager
-///   platform.input_manager()   → &mut dyn InputManager
-///   platform.kbm_input()       → &mut dyn KBMInput
-///   platform.app()             → &mut dyn App
-///   platform.logical_size()    → ScreenSize  (mirrors g_iScreenWidth/Height)
-///   platform.window_size()     → ScreenSize  (mirrors g_rScreenWidth/Height)
 pub trait Platform {
-    // Subsystem accessors
-
     fn render_manager(&mut self) -> &mut dyn RenderManager;
     fn input_manager(&mut self) -> &mut dyn InputManager;
     fn kbm_input(&mut self) -> &mut dyn KBMInput;
     fn app(&mut self) -> &mut dyn App;
 
-    // Screen size
-
     /// Logical resolution — mirrors g_iScreenWidth / g_iScreenHeight.
-    /// Used for game logic, ortho projection, UI layout.
     fn logical_size(&self) -> ScreenSize;
 
-    /// Real window/backbuffer resolution — mirrors g_rScreenWidth / g_rScreenHeight.
-    /// Updated on every resize event.
+    /// Real backbuffer resolution — mirrors g_rScreenWidth / g_rScreenHeight.
     fn window_size(&self) -> ScreenSize;
 
-    /// Mirrors: ResizeD3D(newW, newH) — called on WM_SIZE / winit Resized.
+    /// Mirrors: ResizeD3D(newW, newH)
     fn on_resize(&mut self, new_width: u32, new_height: u32);
-
-    // Frame lifecycle
-    // These are called by the game's MSG-loop equivalent in order.
 
     /// Called once per frame before game logic.
     /// Mirrors: g_KBMInput.Tick() + InputManager.Tick() + app.UpdateTime()
-    ///          + RenderManager.StartFrame() + RenderManager.Tick()
     fn begin_frame(&mut self);
 
     /// Called once per frame after game logic.
-    /// Mirrors: RenderManager.Present() + app.HandleXuiActions()
+    /// Mirrors: app.HandleXuiActions()
     fn end_frame(&mut self);
 
-    /// True if the platform wants to exit (WM_QUIT / app.m_bShutdown).
+    /// True if the platform wants to exit.
     fn should_exit(&self) -> bool;
-}
 
+    // -----------------------------------------------------------------------
+    // Direct access to the concrete Windows render manager.
+    // Used by minecraft-client/src/windows_render.rs to write matrix stacks,
+    // Tesselator geometry, and fog params without going through the trait.
+    //
+    // Default returns None — only WindowsPlatform overrides this.
+    // All call sites are #[cfg(target_os = "windows")] so this method is
+    // never compiled or called on Linux/Android.
+    // -----------------------------------------------------------------------
+    #[cfg(target_os = "windows")]
+    fn render_manager_windows(
+        &mut self,
+    ) -> Option<&mut crate::windows::render::WindowsRenderManager> {
+        None
+    }
+}

@@ -234,3 +234,11 @@ impl Default for PerDrawCBuffer {
         }
     }
 }
+#[repr(i32)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum FogMode {
+    #[default]
+    None = 0,
+    Linear = 1, // GL_LINEAR — start/end distance based
+    Exp = 2,    // GL_EXP   — density based (water, lava, clouds)
+}

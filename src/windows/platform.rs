@@ -1,25 +1,20 @@
 // crates/jlibs/src/windows/platform.rs
-// Mirrors: the 4JLibs platform globals (RenderManager, InputManager, g_KBMInput, app).
+// Windows implementation of the Platform trait.
 
+use crate::app::App;
+use crate::input::{InputManager, KBMInput};
+use crate::platform::{Platform, ScreenSize};
+use crate::render::RenderManager;
+use crate::windows::app::WindowsApp;
+use crate::windows::input::{WindowsInputManager, WindowsKBMInput};
+use crate::windows::render::WindowsRenderManager;
 use windows::Win32::Foundation::HWND;
 
-use crate::{
-    app::App,
-    input::{InputManager, KBMInput},
-    platform::{Platform, ScreenSize},
-    render::RenderManager,
-    windows::{
-        app::WindowsApp,
-        input::{WindowsInputManager, WindowsKBMInput},
-        render::WindowsRenderManager,
-    },
-};
-
 pub struct WindowsPlatform {
-    render_manager: WindowsRenderManager,
-    input_manager: WindowsInputManager,
-    kbm_input: WindowsKBMInput,
-    app: WindowsApp,
+    pub render: WindowsRenderManager,
+    pub input: WindowsInputManager,
+    pub kbm: WindowsKBMInput,
+    pub app: WindowsApp,
     logical: ScreenSize,
     window: ScreenSize,
 }
@@ -27,9 +22,9 @@ pub struct WindowsPlatform {
 impl WindowsPlatform {
     pub fn new(logical_w: u32, logical_h: u32, window_w: u32, window_h: u32) -> Self {
         Self {
-            render_manager: WindowsRenderManager::new(),
-            input_manager: WindowsInputManager::new(),
-            kbm_input: WindowsKBMInput::new(),
+            render: WindowsRenderManager::new(),
+            input: WindowsInputManager::new(),
+            kbm: WindowsKBMInput::new(),
             app: WindowsApp::new(),
             logical: ScreenSize {
                 width: logical_w,
@@ -42,32 +37,28 @@ impl WindowsPlatform {
         }
     }
 
-    // Concrete accessors for the entry point (main.rs).
-    // Game logic always goes through the trait accessors below.
-
-    /// Mirrors: InitDevice()
     pub fn init_device(&mut self, hwnd: HWND, width: u32, height: u32) {
-        self.render_manager.init_device(hwnd, width, height);
-    }
-
-    pub fn kbm_input_mut(&mut self) -> &mut WindowsKBMInput {
-        &mut self.kbm_input
+        self.render.init_device(hwnd, width, height);
+        self.window = ScreenSize { width, height };
     }
 
     pub fn input_manager_mut(&mut self) -> &mut WindowsInputManager {
-        &mut self.input_manager
+        &mut self.input
+    }
+    pub fn kbm_input_mut(&mut self) -> &mut WindowsKBMInput {
+        &mut self.kbm
     }
 }
 
 impl Platform for WindowsPlatform {
     fn render_manager(&mut self) -> &mut dyn RenderManager {
-        &mut self.render_manager
+        &mut self.render
     }
     fn input_manager(&mut self) -> &mut dyn InputManager {
-        &mut self.input_manager
+        &mut self.input
     }
     fn kbm_input(&mut self) -> &mut dyn KBMInput {
-        &mut self.kbm_input
+        &mut self.kbm
     }
     fn app(&mut self) -> &mut dyn App {
         &mut self.app
@@ -85,25 +76,28 @@ impl Platform for WindowsPlatform {
             width: new_width,
             height: new_height,
         };
-        self.render_manager.resize(new_width, new_height);
+        self.render.resize(new_width, new_height);
     }
 
-    // Mirrors: the per-frame setup in _tWinMain before run_middle
     fn begin_frame(&mut self) {
-        self.kbm_input.tick();
-        self.input_manager.tick();
+        use crate::input::{InputManager as _, KBMInput as _};
+        self.kbm.tick();
+        self.input.tick();
         self.app.update_time();
-        self.render_manager.start_frame();
-        self.render_manager.tick();
     }
 
-    // Mirrors: the per-frame teardown in _tWinMain after run_middle
     fn end_frame(&mut self) {
-        self.render_manager.present();
         self.app.handle_xui_actions();
     }
 
     fn should_exit(&self) -> bool {
         self.app.is_shutdown()
+    }
+
+    // Override the default None — return direct access to our concrete type.
+    // This is the only place in the codebase where WindowsRenderManager is
+    // accessed concretely from game logic.
+    fn render_manager_windows(&mut self) -> Option<&mut WindowsRenderManager> {
+        Some(&mut self.render)
     }
 }
